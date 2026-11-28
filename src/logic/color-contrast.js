@@ -51,3 +51,41 @@ export function minDeltaE(hex, others) {
   for (const o of others) m = Math.min(m, deltaE(hex, o));
   return m;
 }
+
+// Machado, Oliveira & Fernandes (2009) dichromacy matrices, severity 1.0, applied in linear RGB.
+const CVD = {
+  protan: [
+    [0.152286, 1.052583, -0.204868],
+    [0.114503, 0.786281, 0.099216],
+    [-0.003882, -0.048116, 1.051998],
+  ],
+  deutan: [
+    [0.367322, 0.860646, -0.227968],
+    [0.280085, 0.672501, 0.047413],
+    [-0.01182, 0.04294, 0.968881],
+  ],
+};
+
+function linearToSrgb8(v) {
+  const c = Math.min(1, Math.max(0, v));
+  const s = c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055;
+  return Math.round(s * 255);
+}
+
+/** How `hex` looks to a protanope or deuteranope (sRGB hex). */
+export function simulateCvd(hex, type) {
+  const m = CVD[type];
+  if (!m) throw new Error(`unknown colour-vision type ${type}`);
+  const lin = hexToRgb(hex).map(srgbToLinear);
+  const out = m.map((row) => linearToSrgb8(row[0] * lin[0] + row[1] * lin[1] + row[2] * lin[2]));
+  return '#' + out.map((c) => c.toString(16).padStart(2, '0')).join('');
+}
+
+/** ΔE76 as seen with normal vision, protanopia and deuteranopia: the smallest of the three. */
+export function deltaEAllVision(hexA, hexB) {
+  return Math.min(
+    deltaE(hexA, hexB),
+    deltaE(simulateCvd(hexA, 'protan'), simulateCvd(hexB, 'protan')),
+    deltaE(simulateCvd(hexA, 'deutan'), simulateCvd(hexB, 'deutan')),
+  );
+}

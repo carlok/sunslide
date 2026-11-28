@@ -20,7 +20,8 @@ Pop every bubble to clear the sector. Each sector starts with a freshly shuffled
 - **Sky berries**: one appears every 22–36 s on a random island and lasts 14 s. Worth 500 + 100 × (sector − 1), plus a 5 s speed burst (×1.35).
 - **Sinkholes**: every 16–28 s the ground cracks 3–4 cells ahead of Pip (0.45 s warning), then a vortex opens for 3.5 s. Stepping in sends Pip through to the antipode while the planet swings round in the camera. It isn't lethal, but it resets the combo.
 - **Combos**: pops within 0.8 s of each other chain. Each bubble scores 10 + 2 × (combo − 1), up to 30 per bubble, and the pop sound climbs the musical scale.
-- **Bubble look**: a hot-pink seed (#ff1f8f) in an iridescent shell whose rim is inked dark by day. The seed is kept at ΔE ≥ 40 from every island colour (both palettes), the slide glow, home walls, lamps and floor specks (`tests/unit/bubble-contrast.test.js`).
+- **Bubble look**: a hot-pink seed (#ff1f8f) in an iridescent shell whose rim is inked dark by day. The seed is kept at ΔE ≥ 40 from every island colour, the slide glow, home walls, lamps and floor specks (`tests/unit/bubble-contrast.test.js`). With the colour-blind palette the seed is coral (#ff4d79): hot pink drifts toward the blue islands for protanopes, and coral stays ΔE ≥ 25 from everything there under normal, protan and deutan vision (simulated with `simulateCvd`).
+- **Meadow**: popped cells grow a green meadow. With the colour-blind palette it is deep teal (`MEADOW_CB` in `src/logic/ecology.js`), because green lands on top of the orange islands for red-green colour blindness; the teal stays ΔE ≥ 30 from every colour-blind island for all three visions.
 - **Lives**: 3 to start, plus one every 10,000 points. Clearing a sector without dying adds a +1000 Flawless bonus.
 
 ## Guidance (UX)
@@ -31,6 +32,11 @@ Pop every bubble to clear the sector. Each sector starts with a freshly shuffled
   - pink: the waypoint
   - magenta: the berry
   - gold: the nearest bubble (when your island is done or 12 or fewer bubbles remain)
+
+## Motion and accessibility
+- **Reduced motion** (the OS setting, or the in-game override): pulses hold their midpoint and nothing blinks. The shield, scared bats and an expiring berry use a steady colour or size instead, the roost ring brightens as its bat gets ready, the title orbit stops and the title draws one still frame. Character animation (wings, bubble bob, flags) stays. `src/logic/motion.js`.
+- **Keyboard**: Tab stays inside every open dialog (menu, tutorial, pause card, win card).
+- **Touch**: each island cell on the open map is at least 44 CSS px tall; on phones held sideways the stats sit along the top, the d-pad bottom-left and the map bottom-right.
 
 ## Tuning knobs (`CFG` in `src/logic/constants.js`, mirrored in game frags)
 `dayLen` = max(70, 95 − 5 × (sector − 1)) s, `pSpeed` 4.2 cells/s, bats 1.6 (day) to 2.5 (night) cells/s plus 0.06 per sector, bubble density 0.36 + 0.04 × (sector − 1) up to 0.7, `slideLight` 0.3, `comboWin` 0.8 s, `berryEvery` [22, 36], `sinkEvery` [16, 28], `sinkWarn` 0.45, `sinkOpen` 3.5.

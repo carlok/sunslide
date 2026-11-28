@@ -17,7 +17,7 @@ function drawMap(time){
     dot(w,3.2*k,fright>0&&!b.asleep?'#9fb2ff':'#2a1f46',BATCOL[b.type]);
     if(b.asleep){ g.fillStyle='#dfe6ff'; g.font=`800 ${8*k}px system-ui`; g.fillText('z',pad+w[0]/TW*cw+5*k,top+w[1]/TH*ch-5*k); } }
   if(sink){ const T=tiles[sink.t], p=tilePos(T); dot([mod(p.x+sink.x+0.5,GW),p.y+sink.y+0.5],2.8*k,'#1a0830','#b07bff'); }
-  if(berry){ const T=tiles[berry.t], p=tilePos(T); const r=(3+1.2*Math.sin(time*7))*k; dot([mod(p.x+berry.x+0.5,GW),p.y+berry.y+0.5],r,'#ff4fd8','#ffffff'); }
+  if(berry){ const T=tiles[berry.t], p=tilePos(T); const r=(3+1.2*wave(time,7,REDUCED))*k; dot([mod(p.x+berry.x+0.5,GW),p.y+berry.y+0.5],r,'#ff4fd8','#ffffff'); }
   dot(actorWorld(player),3.8*k,'#2fc4ea','#ffffff');
   g.restore();
   const sx=pad+(mod(sunLon,TAU)/CW)/TW*cw;
@@ -45,11 +45,11 @@ function mapIsland(T,sx,sy,elig,time){
   else { g.fillStyle=T.left<=4?'#ffc2e6':'rgba(255,255,255,0.85)'; g.font=`800 ${8.5*k}px system-ui,sans-serif`; g.fillText(T.left,x+w-2.5*k,y+h-1*k); }
   g.shadowBlur=0;
   if(home){ g.fillStyle='#ffd25e'; g.font=`${8*k}px system-ui,sans-serif`; g.textAlign='right'; g.textBaseline='top'; g.fillText('★',x+w-2*k,y+1*k); }
-  if(!T.cleared&&T.left<=4){ g.lineWidth=1.6*k; g.strokeStyle=`rgba(255,150,210,${(0.45+0.45*Math.sin(time*6)).toFixed(3)})`; rrect(g,x+1.5*k,y+1.5*k,w-3*k,h-3*k,3*k); g.stroke(); }
+  if(!T.cleared&&T.left<=4){ g.lineWidth=1.6*k; g.strokeStyle=`rgba(255,150,210,${(0.45+0.45*wave(time,6,REDUCED)).toFixed(3)})`; rrect(g,x+1.5*k,y+1.5*k,w-3*k,h-3*k,3*k); g.stroke(); }
   if(waypoint===T.id){ g.lineWidth=2.4*k; g.strokeStyle='#ff7fb8'; g.setLineDash([4*k,2.5*k]); g.lineDashOffset=-time*12*k; rrect(g,x-1.5*k,y-1.5*k,w+3*k,h+3*k,5*k); g.stroke(); g.setLineDash([]); }
   if(T.id===padSelectedId()){ g.lineWidth=3*k; g.strokeStyle='#ffffff'; rrect(g,x-2*k,y-2*k,w+4*k,h+4*k,6*k); g.stroke(); }
   if(elig){ const lit=lightSlot(T.slot.c,T.slot.r)>=CFG.slideLight; g.lineWidth=2*k;
-    g.strokeStyle=lit?`${mapEligLitPrefix}${(0.55+0.45*Math.sin(time*5)).toFixed(3)})`:mapEligDarkStroke;
+    g.strokeStyle=lit?`${mapEligLitPrefix}${(0.55+0.45*wave(time,5,REDUCED)).toFixed(3)})`:mapEligDarkStroke;
     if(!lit) g.setLineDash([3*k,3*k]); rrect(g,x-1*k,y-1*k,w+2*k,h+2*k,5*k); g.stroke(); g.setLineDash([]); }
   g.textAlign='center'; g.textBaseline='middle';
 }

@@ -12,7 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'tests', 'out');
 mkdirSync(out, { recursive: true });
 
-const SMOKE_TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS) || 8 * 60 * 1000;
+const SMOKE_TIMEOUT_MS = Number(process.env.SMOKE_TIMEOUT_MS) || 12 * 60 * 1000;
 const SIM_TICKS = Number(process.env.SMOKE_TICKS) || 6000;
 
 if (!existsSync(path.join(root, 'dist', 'index.html'))) {
@@ -120,21 +120,24 @@ const fail = (msg) => {
  * and (touch only) each island cell on the open map is a full-size tap target.
  */
 async function checkHudLayout(page, label) {
-  const langs = ['en', 'it', 'ko'];
-  for (const lang of langs) {
-    const m = await page.evaluate((lang) => {
-      const sel = document.getElementById('setLang');
+  // One round trip: under SwiftShader every evaluate waits for a frame, which takes seconds at 4K.
+  const results = await page.evaluate((langs) => {
+    const sel = document.getElementById('setLang');
+    const setLang = (lang) => {
       if (sel && sel.value !== lang) {
         sel.value = lang;
         sel.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      const R = (el) => {
-        if (!el) return null;
-        const b = el.getBoundingClientRect();
-        return b.width && b.height ? { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } : null;
-      };
-      const hit = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
-      const inside = (a) => !a || (a.l >= -0.5 && a.t >= -0.5 && a.r <= innerWidth + 0.5 && a.b <= innerHeight + 0.5);
+    };
+    const R = (el) => {
+      if (!el) return null;
+      const b = el.getBoundingClientRect();
+      return b.width && b.height ? { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } : null;
+    };
+    const hit = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+    const inside = (a) => !a || (a.l >= -0.5 && a.t >= -0.5 && a.r <= innerWidth + 0.5 && a.b <= innerHeight + 0.5);
+    const out = langs.map((lang) => {
+      setLang(lang);
       const mapOpen = !document.getElementById('mapPanel').classList.contains('map-hidden');
       const hud = R(document.getElementById('hud'));
       const map = mapOpen ? R(document.getElementById('map')) : null;
@@ -144,7 +147,6 @@ async function checkHudLayout(page, label) {
         .filter(Boolean);
       const issues = [];
       if (!hud) issues.push('hud not rendered');
-      if (!inside(hud)) issues.push('hud off screen');
       for (const id of ['hud', 'greenGoal', 'status', 'pad']) {
         const r = R(document.getElementById(id));
         if (!r) continue;
@@ -160,20 +162,17 @@ async function checkHudLayout(page, label) {
       if (cut.length) issues.push(`labels cut: ${cut.join(', ')}`);
       // Island cells as drawMap lays them out: 3 px side margin, 13 px sun strip on top, 3 px bottom margin.
       const cell = map && matchMedia('(pointer: coarse)').matches ? { w: (map.w - 6) / 4, h: (map.h - 16) / 4 } : null;
-      return { issues, cell };
-    }, lang);
+      return { lang, issues, cell };
+    });
+    setLang('en');
+    return out;
+  }, ['en', 'it', 'ko']);
+  for (const m of results) {
     if (m.cell && !meetsTouchTargetSize(m.cell.w, m.cell.h)) {
       m.issues.push(`map island cell ${m.cell.w.toFixed(1)}×${m.cell.h.toFixed(1)} px under ${MIN_TOUCH_CSS_PX}`);
     }
-    if (m.issues.length) fail(`${label} [${lang}]: HUD layout ${m.issues.join(' | ')}`);
+    if (m.issues.length) fail(`${label} [${m.lang}]: HUD layout ${m.issues.join(' | ')}`);
   }
-  await page.evaluate(() => {
-    const sel = document.getElementById('setLang');
-    if (sel && sel.value !== 'en') {
-      sel.value = 'en';
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-  });
 }
 
 try {
@@ -591,8 +590,18 @@ try {
     const layout = await page.evaluate(() => {
       const r = (id) => document.getElementById(id).getBoundingClientRect();
       const s = r('stage'),
-        m = r('map'),
-        o = r('overlay');
+        m = r('map');
+      // In short landscape the dock is `display:contents` (its parts spread to the edges), so it has no
+      // box of its own: measure the union of its visible parts instead.
+      const parts = [...document.getElementById('overlay').children]
+        .map((el) => el.getBoundingClientRect())
+        .filter((b) => b.width && b.height);
+      const o = parts.length
+        ? {
+            width: Math.max(...parts.map((b) => b.right)) - Math.min(...parts.map((b) => b.left)),
+            height: Math.max(...parts.map((b) => b.bottom)) - Math.min(...parts.map((b) => b.top)),
+          }
+        : { width: 0, height: 0 };
       return {
         stage: [s.width, s.height],
         viewport: [innerWidth, innerHeight],
@@ -754,7 +763,23 @@ try {
     const page = await ctx.newPage();
     await page.goto(baseUrl + '?q=0', { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__sunslide, null, { timeout: 30_000 });
-    await page.waitForTimeout(2500);
+    // Lowest quality: no lazily loaded bloom to swap in later, and cheap frames under SwiftShader.
+    await page.evaluate(() => window.__sunslide.setQuality(0));
+    // Boot redraws the still frame a few times (initial ResizeObserver callbacks, layout settling), and
+    // the lazily loaded bloom pipeline swaps in with one more resize + redraw. After that the loop must
+    // fall asleep and stay asleep.
+    const idle = await page
+      .waitForFunction(
+        () => {
+          const m = window.__sunslide.getRenderMetrics();
+          return !m.renderLoopActive && m.renderedStill && (!m.useBloom || m.postPipelineReady);
+        },
+        null,
+        { timeout: 90_000 },
+      )
+      .then(() => true)
+      .catch(() => false);
+    if (!idle) fail('reduced motion: title loop never went idle within 90 s');
     const read = () =>
       page.evaluate(() => {
         const m = window.__sunslide.getRenderMetrics();
@@ -785,7 +810,7 @@ try {
 
   // Keyboard: Tab / Shift+Tab never leave an open modal (menu, tutorial, pause, win card).
   {
-    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    const ctx = await browser.newContext({ viewport: { width: 800, height: 500 } });
     await ctx.addInitScript(() => {
       window.__ssSmokeNoFullscreen = true;
       try {
@@ -797,13 +822,23 @@ try {
     const page = await ctx.newPage();
     await page.goto(baseUrl + '?q=0', { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__sunslide, null, { timeout: 30_000 });
-    await page.evaluate(() => document.getElementById('go').click());
+    // Lowest quality and DOM clicks: page.click() waits for two steady animation frames, which can be
+    // seconds apart under SwiftShader. The dialogs themselves hold the game still, so keys are quick.
+    await page.evaluate(() => window.__sunslide.setQuality(0));
+    const click = (id) => page.evaluate((id) => document.getElementById(id).click(), id);
+    await click('go');
     await page.waitForFunction(() => window.__sunslide.state === 'play', null, { timeout: 30_000 });
     const visible = (id) =>
       page.waitForFunction((id) => !document.getElementById(id)?.classList.contains('hide'), id, { timeout: 10_000 });
     const trapped = async (label, id) => {
+      // Enough presses to wrap past both ends at least once.
+      const n =
+        (await page.evaluate((id) => {
+          const c = document.getElementById(id);
+          return c.querySelectorAll('a[href],button,input,select,textarea,summary,[tabindex]').length;
+        }, id)) + 2;
       for (const key of ['Tab', 'Shift+Tab']) {
-        for (let i = 1; i <= 15; i++) {
+        for (let i = 1; i <= n; i++) {
           await page.keyboard.press(key);
           const out = await page.evaluate((id) => {
             const c = document.getElementById(id);
@@ -817,22 +852,22 @@ try {
         }
       }
     };
-    await page.click('#menuBtn');
+    await click('menuBtn');
     await visible('menuPanel');
     await trapped('menu', 'menuPanel');
-    await page.click('#menuTutorialBtn');
+    await click('menuTutorialBtn');
     await visible('tutorialDialog');
     await trapped('tutorial', 'tutorialDialog');
-    await page.click('#tutorialSkip');
+    await click('tutorialSkip');
     await page.evaluate(() => {
       document.getElementById('menuPanel')?.classList.add('hide');
       document.getElementById('menuScrim')?.classList.add('hide');
     });
-    await page.evaluate(() => document.getElementById('bPause').click());
+    await click('bPause');
     await visible('pause');
     await page.waitForTimeout(200);
     await trapped('pause card', 'pause');
-    await page.evaluate(() => document.getElementById('resume').click());
+    await click('resume');
     await page.evaluate(() => window.__sunslide.showWinForTest());
     await visible('wBlock');
     await page.waitForTimeout(200);

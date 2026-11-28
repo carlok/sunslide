@@ -180,7 +180,7 @@ function frame(ts){
   clockRan=plan.advanceClock;
   if(plan.advanceClock){
     const cadenceMs=observeFrameCadence(frameCadence,frameMs);
-    if(frameMs&&isLongFrame(frameMs,cadenceMs)) hitch('long-frame',`${frameMs|0}ms (cadence ${cadenceMs.toFixed(1)}) ${state}`);
+    if(frameMs&&isLongFrame(frameMs,cadenceMs)) hitch('long-frame',`${frameMs|0}ms (cadence ${cadenceMs>0?cadenceMs.toFixed(1):'?'}) ${state}`); // cadence is null until enough frames are sampled
     // Only back-to-back frames: after a skipped (30 fps title) or still frame the gap isn't render cost.
     if(frameMs>0&&!window.__ssSmokeNoFullscreen&&tickAdaptiveDpr(adaptiveDprState,Math.min(50,frameMs),cadenceMs)) resize();
   }

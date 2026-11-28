@@ -756,6 +756,8 @@ try {
       window.__ssSmokeNoFullscreen = true;
       try {
         localStorage.setItem('sunslide.tutorialSeen', JSON.stringify(true));
+        // Lowest quality from boot: no bloom, so no lazily loaded pipeline swaps in (and redraws) later.
+        localStorage.setItem('sunslide.quality', JSON.stringify(0));
       } catch {
         /* private mode */
       }
@@ -763,11 +765,8 @@ try {
     const page = await ctx.newPage();
     await page.goto(baseUrl + '?q=0', { waitUntil: 'load' });
     await page.waitForFunction(() => !!window.__sunslide, null, { timeout: 30_000 });
-    // Lowest quality: no lazily loaded bloom to swap in later, and cheap frames under SwiftShader.
-    await page.evaluate(() => window.__sunslide.setQuality(0));
-    // Boot redraws the still frame a few times (initial ResizeObserver callbacks, layout settling), and
-    // the lazily loaded bloom pipeline swaps in with one more resize + redraw. After that the loop must
-    // fall asleep and stay asleep.
+    // Boot redraws the still frame a few times (initial ResizeObserver callbacks, layout settling);
+    // after that the loop must fall asleep and stay asleep.
     const idle = await page
       .waitForFunction(
         () => {

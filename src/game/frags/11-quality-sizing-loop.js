@@ -23,6 +23,7 @@ function applyQuality(){
   // A freed map renders as fully shadowed in three r160 until redrawn; force a redraw even if paused.
   refreshShadowMap();
   blades.geometry.instanceCount=q.blades; flowers.count=q.flowers; ffPts.geometry.setDrawRange(0,q.ff);
+  hitch('quality',`Q${qLevel}${qMode==='auto'?' auto':''} bloom ${useBloom?'on':'off'} shadows ${sh.enabled?sh.mapSize:'off'}`);
   resize(); syncButtons();
 }
 // frameMs: rAF interval; workMs: CPU time of update + render this frame.
@@ -55,6 +56,7 @@ function resize(){
   syncAdaptiveCap(adaptiveDprState,window.devicePixelRatio||1,2);
   const basePr=Math.max(minPr,Math.min(deviceCap,q.dpr,budgetPr));
   pixelRatio=effectivePixelRatio(basePr,adaptiveDprState);
+  hitch('resize',`${w}x${h}@${pixelRatio.toFixed(2)}`);
   renderer.setPixelRatio(pixelRatio); renderer.setSize(w,h,false);
   if(composer){ composer.setPixelRatio(pixelRatio); composer.setSize(w,h); }
   camera.aspect=w/h; applyMapViewOffset(w,h); camera.updateProjectionMatrix();
@@ -72,7 +74,10 @@ let resizePending=false;
 function requestResize(){ resizePending=true; wakeRenderLoop(); }
 new ResizeObserver(requestResize).observe(stageEl);
 new ResizeObserver(requestResize).observe(mapC);
-let lastT=0, clockRan=false, renderLoopActive=false, pendingClockAlign=false, lastPlanStill=false, framesRendered=0;
+let lastT=0, clockRan=false, renderLoopActive=false, pendingClockAlign=false, lastPlanStill=false, framesRendered=0, lastProgramCount=-1, lastRenderTs=-Infinity;
+glc.addEventListener('webglcontextlost',()=>hitch('webglcontextlost'));
+glc.addEventListener('webglcontextrestored',()=>hitch('webglcontextrestored'));
+document.addEventListener('visibilitychange',()=>hitch(document.hidden?'hidden':'visible'));
 function wakeRenderLoop(){
   if(renderLoopActive) return;
   renderLoopActive=true;
@@ -157,6 +162,7 @@ function frame(ts){
     tilesAnimating:tiles.some(t=>t.anim),
     renderedStill,
     reducedMotion:REDUCED,
+    sinceRenderMs:ts-lastRenderTs,
   });
   if(plan.continueLoop){ requestAnimationFrame(frame); renderLoopActive=true; }
   else { renderLoopActive=false; schedulePadIdlePoll(); }
@@ -174,14 +180,19 @@ function frame(ts){
   clockRan=plan.advanceClock;
   if(plan.advanceClock){
     const cadenceMs=observeFrameCadence(frameCadence,frameMs);
-    if(!window.__ssSmokeNoFullscreen&&tickAdaptiveDpr(adaptiveDprState,dt*1000,cadenceMs)) resize();
+    if(frameMs&&isLongFrame(frameMs,cadenceMs)) hitch('long-frame',`${frameMs|0}ms (cadence ${cadenceMs.toFixed(1)}) ${state}`);
+    // Only back-to-back frames: after a skipped (30 fps title) or still frame the gap isn't render cost.
+    if(frameMs>0&&!window.__ssSmokeNoFullscreen&&tickAdaptiveDpr(adaptiveDprState,Math.min(50,frameMs),cadenceMs)) resize();
   }
   const workStart=performance.now();
   pollPad();
   if(plan.simulate&&!held) update(dt);
   if(plan.render){
     syncScene(now,dt); render(); drawFx(now,dt); drawMap(now); hud();
-    renderedStill=plan.still; framesRendered++;
+    renderedStill=plan.still; framesRendered++; lastRenderTs=ts;
+    // A new shader program mid-run is a compile stall: log it with the count change.
+    const pc=renderer.info.programs?renderer.info.programs.length:0;
+    if(pc!==lastProgramCount){ if(lastProgramCount>=0) hitch('programs',`${lastProgramCount}→${pc} ${state}`); lastProgramCount=pc; }
   }
   perfSample(frameMs,performance.now()-workStart);
 }

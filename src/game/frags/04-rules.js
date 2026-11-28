@@ -1,5 +1,6 @@
 function slotDist(a,b){ const dc=Math.abs(a.c-b.c); return Math.min(dc,COLS-dc)+Math.abs(a.r-b.r); }
 function newLevel(){
+  hitch('sector',level);
   if(!ecologyState) ecologyState=createEcologyState(); else clearEcology(ecologyState);
   if(typeof resetTileBatches==='function') resetTileBatches();
   tiles=[]; for(let i=0;i<NT;i++) tiles.push(makeTile(i));

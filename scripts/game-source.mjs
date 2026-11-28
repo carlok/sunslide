@@ -109,6 +109,7 @@ import {
 import { isCaught } from './src/logic/catch.js';
 import { wave, blinkOff } from './src/logic/motion.js';
 import { trapTab } from './src/focus-trap.js';
+import { createHitchLog, formatHitchLog, isLongFrame, logHitch } from './src/logic/hitch-log.js';
 import { t as tr } from './src/i18n/index.js';
 
 const settingsStore = createStore();
@@ -149,6 +150,13 @@ function applySettings(s) {
 
 window.__ssBoot = true;
 
+// Recent hitches for \`?debug\` → Copy log: long frames, resizes, context loss, shader compiles,
+// quality steps, bloom swap. Defined before the frags so any of them can record during boot.
+const hitchLog = createHitchLog();
+function hitch(kind, detail) {
+  logHitch(hitchLog, performance.now() / 1000, kind, detail);
+}
+
 let composer=null, postPipelinePromise=null, pendingComposer=null;
 function ensurePostPipeline(){
   // render() asks every frame until bloom is ready: keep a single load in flight.
@@ -169,7 +177,7 @@ function ensurePostPipeline(){
 function adoptPendingComposer(){
   if(!pendingComposer) return;
   if(state==='play'&&!paused&&!uiHold) return;
-  composer=pendingComposer; pendingComposer=null;
+  composer=pendingComposer; pendingComposer=null; hitch('bloom-on');
   if(typeof resize==='function') resize();
 }
 function schedulePostPipelineLoad(){
@@ -343,6 +351,18 @@ export function startSunslide() {
       const i = y * TW + x;
       if (isBubbleDot(T.dots[i])) eatAt(t, x, y);
       return ecologyCount(ecologyState);
+    },
+    /** Plain-text dump of recent hitches for bug reports (\`?debug\` has a Copy button). */
+    getHitchLog() {
+      return formatHitchLog(hitchLog, {
+        q: qLevel + (qMode === 'auto' ? 'a' : ''),
+        bloom: useBloom ? 1 : 0,
+        pr: pixelRatio.toFixed(2),
+        dpr: window.devicePixelRatio || 1,
+        vp: innerWidth + 'x' + innerHeight,
+        state,
+        ua: navigator.userAgent,
+      });
     },
     getRenderMetrics() {
       return {

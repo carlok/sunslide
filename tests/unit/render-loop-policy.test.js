@@ -3,6 +3,7 @@ import {
   planRenderLoopFrame,
   resumeClockAfterHidden,
   sceneNeedsAnimation,
+  TITLE_FRAME_MS,
 } from '../../src/logic/render-loop-policy.js';
 
 describe('render-loop-policy', () => {
@@ -127,6 +128,32 @@ describe('render-loop-policy', () => {
       });
       expect(p).toMatchObject({ advanceClock: true, simulate: true, render: true, continueLoop: true, still: false });
     }
+  });
+
+  it('draws the title and game-over orbit at 30 fps', () => {
+    const at = (gameState, sinceRenderMs, extra = {}) =>
+      planRenderLoopFrame({
+        documentHidden: false,
+        gameState,
+        paused: false,
+        tilesAnimating: false,
+        renderedStill: false,
+        sinceRenderMs,
+        ...extra,
+      });
+    for (const gameState of ['title', 'over']) {
+      // 60 Hz: the frame 16.7 ms after a render is skipped, the next one (33.3 ms) draws.
+      expect(at(gameState, 16.7)).toEqual({ advanceClock: false, simulate: false, render: false, continueLoop: true, still: false });
+      expect(at(gameState, 33.3)).toMatchObject({ advanceClock: true, render: true, continueLoop: true });
+      // 120 Hz: three skipped, the fourth draws; rAF jitter at 60 Hz still lands every other frame.
+      expect(at(gameState, 25).render).toBe(false);
+      expect(at(gameState, 31.5).render).toBe(true);
+      expect(at(gameState, Infinity).render).toBe(true);
+    }
+    expect(TITLE_FRAME_MS).toBeCloseTo(33.33, 2);
+    // Play, warp and the win screen keep full rate; a slide on the title is not throttled either.
+    for (const gameState of ['play', 'warp', 'win']) expect(at(gameState, 8).render).toBe(true);
+    expect(at('title', 8, { tilesAnimating: true }).render).toBe(true);
   });
 
   it('resumeClockAfterHidden returns the visible timestamp', () => {

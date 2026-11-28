@@ -16,6 +16,14 @@ export function sceneNeedsAnimation({ gameState, paused, tilesAnimating, reduced
 }
 
 /**
+ * The title / game-over orbit is slow (0.12 rad/s) and runs behind a menu card: 30 fps looks the same
+ * and halves the GPU work (bloom included) while a phone sits on the title. A few ms of slack so 60 Hz
+ * rAF jitter still lands every other frame.
+ */
+export const TITLE_FRAME_MS = 1000 / 30;
+const TITLE_FRAME_SLACK_MS = 4;
+
+/**
  * A still scene (paused, or a title held still by reduced motion) draws one frame and then lets the
  * loop sleep until something wakes it. `renderedStill` says that frame is already on screen; the
  * caller sets it from the returned `still` after rendering and clears it whenever the picture changes.
@@ -36,6 +44,7 @@ export function planRenderLoopFrame(ctx) {
     tilesAnimating,
     renderedStill,
     reducedMotion = false,
+    sinceRenderMs = Infinity,
   } = ctx;
 
   if (documentHidden) {
@@ -69,6 +78,21 @@ export function planRenderLoopFrame(ctx) {
       advanceClock: false,
       simulate: false,
       render: true,
+      continueLoop: true,
+      still,
+    };
+  }
+
+  if (
+    (gameState === 'title' || gameState === 'over') &&
+    !tilesAnimating &&
+    sinceRenderMs < TITLE_FRAME_MS - TITLE_FRAME_SLACK_MS
+  ) {
+    // Skip this rAF entirely; the next rendered frame's dt covers the skipped time.
+    return {
+      advanceClock: false,
+      simulate: false,
+      render: false,
       continueLoop: true,
       still,
     };

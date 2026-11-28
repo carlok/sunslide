@@ -782,6 +782,63 @@ try {
     console.log('reduced-motion', { titleFrames: [a.frames, b.frames], playFrames: c.frames });
     await ctx.close();
   }
+
+  // Keyboard: Tab / Shift+Tab never leave an open modal (menu, tutorial, pause, win card).
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 } });
+    await ctx.addInitScript(() => {
+      window.__ssSmokeNoFullscreen = true;
+      try {
+        localStorage.setItem('sunslide.tutorialSeen', JSON.stringify(true));
+      } catch {
+        /* private mode */
+      }
+    });
+    const page = await ctx.newPage();
+    await page.goto(baseUrl + '?q=0', { waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__sunslide, null, { timeout: 30_000 });
+    await page.evaluate(() => document.getElementById('go').click());
+    await page.waitForFunction(() => window.__sunslide.state === 'play', null, { timeout: 30_000 });
+    const visible = (id) =>
+      page.waitForFunction((id) => !document.getElementById(id)?.classList.contains('hide'), id, { timeout: 10_000 });
+    const trapped = async (label, id) => {
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let i = 1; i <= 15; i++) {
+          await page.keyboard.press(key);
+          const out = await page.evaluate((id) => {
+            const c = document.getElementById(id);
+            const a = document.activeElement;
+            return c && (a === c || c.contains(a)) ? null : a?.id || a?.tagName || 'none';
+          }, id);
+          if (out) {
+            fail(`focus: ${key} #${i} left the ${label} for ${out}`);
+            return;
+          }
+        }
+      }
+    };
+    await page.click('#menuBtn');
+    await visible('menuPanel');
+    await trapped('menu', 'menuPanel');
+    await page.click('#menuTutorialBtn');
+    await visible('tutorialDialog');
+    await trapped('tutorial', 'tutorialDialog');
+    await page.click('#tutorialSkip');
+    await page.evaluate(() => {
+      document.getElementById('menuPanel')?.classList.add('hide');
+      document.getElementById('menuScrim')?.classList.add('hide');
+    });
+    await page.evaluate(() => document.getElementById('bPause').click());
+    await visible('pause');
+    await page.waitForTimeout(200);
+    await trapped('pause card', 'pause');
+    await page.evaluate(() => document.getElementById('resume').click());
+    await page.evaluate(() => window.__sunslide.showWinForTest());
+    await visible('wBlock');
+    await page.waitForTimeout(200);
+    await trapped('win card', 'wBlock');
+    await ctx.close();
+  }
 } finally {
   clearTimeout(smokeDeadline);
   await browser.close().catch(() => {});

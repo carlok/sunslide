@@ -57,6 +57,8 @@ function uiModalOpen(){
 }
 addEventListener('keydown',e=>{
   if(uiModalOpen()) return;
+  // The pause card is aria-modal: Tab cycles its buttons instead of wandering onto the toolbar behind it.
+  if(e.key==='Tab'){ if(paused&&!$('pause').classList.contains('hide')) trapTab($('pause'),e); return; }
   const t=e.target;
   // Form controls keep their own keys (arrows change a select, Space ticks a checkbox).
   if(t&&t.closest&&t.closest('input,select,textarea')) return;

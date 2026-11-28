@@ -107,6 +107,7 @@ import {
 } from './src/logic/auto-quality.js';
 import { isCaught } from './src/logic/catch.js';
 import { wave, blinkOff } from './src/logic/motion.js';
+import { trapTab } from './src/focus-trap.js';
 import { t as tr } from './src/i18n/index.js';
 
 const settingsStore = createStore();

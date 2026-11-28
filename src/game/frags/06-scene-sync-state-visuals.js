@@ -31,7 +31,7 @@ function syncEcology(){
     frameAt(p.x+cell.x+0.5,p.y+cell.y+0.5);
     const patchS=1.3*pop;
     surfMatrix(_M,_R,hash(cell.tileId,cell.x,cell.y)*TAU*0.3,CELL_TANGENT.sx*patchS,PATCH_THICK*0.35,CELL_TANGENT.sz*patchS,1+lf+PATCH_LIFT*pop);
-    const rgb=ecologyPatchRgb(cell.tileId,cell.x,cell.y);
+    const rgb=ecologyPatchRgb(cell.tileId,cell.x,cell.y,paletteIsColorBlind);
     _ecoCellCol.setRGB(rgb.r,rgb.g,rgb.b,THREE.SRGBColorSpace);
     ecoPatches.setColorAt(pi,_ecoCellCol);
     ecoPatches.setMatrixAt(pi,_M);

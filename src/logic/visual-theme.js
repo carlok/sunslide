@@ -23,8 +23,15 @@ export const THEME_HIGHLIGHTS = {
 export const BUBBLE_COLORS = {
   seed: '#ff1f8f',
   seedEmissive: '#ff0a6a',
+  // Colour-blind palette: for protanopes hot pink drifts toward the blue islands (ΔE 18); coral stays
+  // ΔE ≥ 25 from that palette under normal, protan and deutan vision.
+  seedCb: '#ff4d79',
+  seedCbEmissive: '#ff2350',
   rimInk: '#0a1029',
 };
+
+/** Meadow grass blades: green, or teal to sit on the colour-blind meadow (MEADOW_CB in ecology.js). */
+export const GRASS_COLORS = { standard: '#6ec454', colorBlind: '#4f9a7f' };
 
 /** Speck colours painted on island floors (kept away from the bubble seed). */
 export const FLOOR_SPECKS = ['#ffffff', '#ffd0e6'];

@@ -61,6 +61,7 @@ import {
   highlightTheme,
   BUBBLE_COLORS,
   FLOOR_SPECKS,
+  GRASS_COLORS,
 } from './src/logic/visual-theme.js';
 import { DOT_PRISM, isBubbleDot, prismCountForLevel } from './src/logic/bubbles.js';
 import { popScore } from './src/logic/scoring.js';

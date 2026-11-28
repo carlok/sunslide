@@ -364,6 +364,9 @@ function applyRendererTheme(cb){
   const t=highlightTheme(!!cb);
   C_HI.copy(COL(t.hi)); C_HIDARK.copy(COL(t.hiDark)); C_BLOOM.copy(COL(t.bloom));
   C_MOSS.copy(COL(cb?'#6aaee0':'#86b35a'));
+  seeds.material.color.set(cb?BUBBLE_COLORS.seedCb:BUBBLE_COLORS.seed);
+  seeds.material.emissive.set(cb?BUBBLE_COLORS.seedCbEmissive:BUBBLE_COLORS.seedEmissive);
+  ecoGrass.material.color.set(cb?GRASS_COLORS.colorBlind:GRASS_COLORS.standard);
 }
 function seamMask(T){
   if(T.anim) return 0;
@@ -552,7 +555,7 @@ const ecoPatches=inst(ecoPatchGeo,ecoPatchMat,ECO_PATCH_MAX,1);
 ecoPatches.receiveShadow=true;
 ecoPatches.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(ECO_PATCH_MAX*3),3);
 const _ecoCellCol=new THREE.Color();
-const ecoGrass=inst(new THREE.CylinderGeometry(0.35,0.45,1,4),new THREE.MeshStandardMaterial({color:'#6ec454',roughness:0.85}),ECOLOGY.maxDecorTotal,1);
+const ecoGrass=inst(new THREE.CylinderGeometry(0.35,0.45,1,4),new THREE.MeshStandardMaterial({color:GRASS_COLORS.standard,roughness:0.85}),ECOLOGY.maxDecorTotal,1);
 const ecoFlower=inst(new THREE.IcosahedronGeometry(0.35,0),new THREE.MeshStandardMaterial({color:'#ffb8d8',roughness:0.55,emissive:'#55152a',emissiveIntensity:0.25}),ECOLOGY.maxDecorTotal,1);
 const ecoTreeTrunk=inst(new THREE.CylinderGeometry(0.2,0.24,0.5,5),new THREE.MeshStandardMaterial({color:'#7a5a3a',roughness:0.95}),ECOLOGY.maxDecorTotal,1);
 const ecoTreeTop=inst(new THREE.ConeGeometry(0.38,0.7,6),new THREE.MeshStandardMaterial({color:'#3f9a48',roughness:0.88}),ECOLOGY.maxDecorTotal,1);

@@ -74,7 +74,7 @@ let resizePending=false;
 function requestResize(){ resizePending=true; wakeRenderLoop(); }
 new ResizeObserver(requestResize).observe(stageEl);
 new ResizeObserver(requestResize).observe(mapC);
-let lastT=0, clockRan=false, renderLoopActive=false, pendingClockAlign=false, lastPlanStill=false, framesRendered=0, lastProgramCount=-1, lastRenderTs=-Infinity;
+let lastT=0, clockRan=false, renderLoopActive=false, pendingClockAlign=false, lastPlanStill=false, framesRendered=0, lastProgramCount=-1, lastRenderTs=-Infinity, typicalFrameMs=0;
 glc.addEventListener('webglcontextlost',()=>hitch('webglcontextlost'));
 glc.addEventListener('webglcontextrestored',()=>hitch('webglcontextrestored'));
 document.addEventListener('visibilitychange',()=>hitch(document.hidden?'hidden':'visible'));
@@ -180,7 +180,8 @@ function frame(ts){
   clockRan=plan.advanceClock;
   if(plan.advanceClock){
     const cadenceMs=observeFrameCadence(frameCadence,frameMs);
-    if(frameMs&&isLongFrame(frameMs,cadenceMs)) hitch('long-frame',`${frameMs|0}ms (cadence ${cadenceMs>0?cadenceMs.toFixed(1):'?'}) ${state}`); // cadence is null until enough frames are sampled
+    if(frameMs&&isLongFrame(frameMs,cadenceMs,typicalFrameMs)) hitch('long-frame',`${frameMs|0}ms (typical ${typicalFrameMs|0}, cadence ${cadenceMs>0?cadenceMs.toFixed(1):'?'}) ${state}`); // cadence is null until enough frames are sampled
+    typicalFrameMs=trackFrameTime(typicalFrameMs,frameMs);
     // Only back-to-back frames: after a skipped (30 fps title) or still frame the gap isn't render cost.
     if(frameMs>0&&!window.__ssSmokeNoFullscreen&&tickAdaptiveDpr(adaptiveDprState,Math.min(50,frameMs),cadenceMs)) resize();
   }

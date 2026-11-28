@@ -19,12 +19,24 @@ export function logHitch(log, t, kind, detail = '') {
 }
 
 /**
- * A frame counts as a hitch when it is long in absolute terms and well behind the display's own
- * cadence, so a steady 30 Hz panel (33 ms frames) is not logged on every frame.
+ * A frame counts as a hitch when it is long in absolute terms, well behind the display's own cadence
+ * and well behind the frames just before it. The last part matters on a slow device: at a steady
+ * 15 fps every frame is "behind the display", and logging each one would push the real spikes out.
+ * `typicalMs` is a running average of recent frames (see `trackFrameTime`).
  */
-export function isLongFrame(frameMs, cadenceMs, { minMs = 50, factor = 2.5 } = {}) {
+export function isLongFrame(frameMs, cadenceMs, typicalMs = 0, { minMs = 50, factor = 2.5 } = {}) {
   const cadence = cadenceMs > 0 ? cadenceMs : 1000 / 60;
-  return frameMs > minMs && frameMs > factor * cadence;
+  return frameMs > minMs && frameMs > factor * cadence && frameMs > factor * (typicalMs || 0);
+}
+
+/**
+ * Running average of frame times for `isLongFrame`. Call after the check, so a spike doesn't raise its
+ * own bar; one huge frame moves the average by at most a few frames' worth.
+ */
+export function trackFrameTime(typicalMs, frameMs, k = 0.1) {
+  if (!(frameMs > 0)) return typicalMs;
+  if (!(typicalMs > 0)) return frameMs;
+  return typicalMs + (Math.min(frameMs, typicalMs * 4) - typicalMs) * k;
 }
 
 /** Plain-text dump: one header line of context, then the most recent `limit` events, oldest first. */

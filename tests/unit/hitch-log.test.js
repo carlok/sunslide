@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createHitchLog, formatHitchLog, isLongFrame, logHitch } from '../../src/logic/hitch-log.js';
+import { createHitchLog, formatHitchLog, isLongFrame, logHitch, trackFrameTime } from '../../src/logic/hitch-log.js';
 
 describe('hitch-log', () => {
   it('keeps only the newest events', () => {
@@ -15,6 +15,27 @@ describe('hitch-log', () => {
     expect(isLongFrame(70, 33.3)).toBe(false); // a 30 Hz panel's normal two-vsync hiccup
     expect(isLongFrame(120, 33.3)).toBe(true);
     expect(isLongFrame(70, 0)).toBe(true); // unknown cadence assumes 60 Hz
+  });
+
+  it('does not flag every frame of a steadily slow device, only its spikes', () => {
+    let typical = 0;
+    let flagged = 0;
+    const frames = [...Array(60).fill(66), 321, ...Array(30).fill(66), 1004, ...Array(30).fill(66)];
+    const spikes = [];
+    for (const f of frames) {
+      if (isLongFrame(f, 12, typical)) {
+        flagged++;
+        spikes.push(f);
+      }
+      typical = trackFrameTime(typical, f);
+    }
+    // Only the first frame (no history yet) and the two spikes.
+    expect(spikes).toEqual([66, 321, 1004]);
+    expect(flagged).toBe(3);
+    // A spike barely moves the average.
+    expect(trackFrameTime(66, 1004)).toBeLessThan(66 * 1.35);
+    expect(trackFrameTime(0, 40)).toBe(40);
+    expect(trackFrameTime(40, 0)).toBe(40);
   });
 
   it('formats a copyable dump with context first', () => {

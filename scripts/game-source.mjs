@@ -109,7 +109,7 @@ import {
 import { isCaught } from './src/logic/catch.js';
 import { wave, blinkOff } from './src/logic/motion.js';
 import { trapTab } from './src/focus-trap.js';
-import { createHitchLog, formatHitchLog, isLongFrame, logHitch } from './src/logic/hitch-log.js';
+import { createHitchLog, formatHitchLog, isLongFrame, logHitch, trackFrameTime } from './src/logic/hitch-log.js';
 import { t as tr } from './src/i18n/index.js';
 
 const settingsStore = createStore();

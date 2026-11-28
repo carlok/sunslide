@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { analyzeStagePng } from './png-luma.mjs';
+import { meetsTouchTargetSize, MIN_TOUCH_CSS_PX } from '../src/logic/touch-target.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.join(root, 'tests', 'out');
@@ -112,6 +113,68 @@ const fail = (msg) => {
   failures++;
   console.error('FAIL', msg);
 };
+
+/**
+ * HUD dock invariants for the current map state, in every UI language: the stats stay on screen,
+ * nothing in the dock sits under the minimap or the toolbar, no HUD label is cut short with "…",
+ * and (touch only) each island cell on the open map is a full-size tap target.
+ */
+async function checkHudLayout(page, label) {
+  const langs = ['en', 'it', 'ko'];
+  for (const lang of langs) {
+    const m = await page.evaluate((lang) => {
+      const sel = document.getElementById('setLang');
+      if (sel && sel.value !== lang) {
+        sel.value = lang;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      const R = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return b.width && b.height ? { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height } : null;
+      };
+      const hit = (a, b) => a && b && a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+      const inside = (a) => !a || (a.l >= -0.5 && a.t >= -0.5 && a.r <= innerWidth + 0.5 && a.b <= innerHeight + 0.5);
+      const mapOpen = !document.getElementById('mapPanel').classList.contains('map-hidden');
+      const hud = R(document.getElementById('hud'));
+      const map = mapOpen ? R(document.getElementById('map')) : null;
+      const bars = [...document.querySelectorAll('#tb button, #menuBtn')]
+        .filter((b) => getComputedStyle(b).visibility !== 'hidden')
+        .map(R)
+        .filter(Boolean);
+      const issues = [];
+      if (!hud) issues.push('hud not rendered');
+      if (!inside(hud)) issues.push('hud off screen');
+      for (const id of ['hud', 'greenGoal', 'status', 'pad']) {
+        const r = R(document.getElementById(id));
+        if (!r) continue;
+        if (!inside(r)) issues.push(`${id} off screen`);
+        if (hit(r, map)) issues.push(`map covers ${id}`);
+        if (bars.some((b) => hit(r, b))) issues.push(`${id} under toolbar`);
+      }
+      if (map && !inside(map)) issues.push('map off screen');
+      if (map && bars.some((b) => hit(map, b))) issues.push('map under toolbar');
+      const cut = [...document.querySelectorAll('#hud small')]
+        .filter((s) => s.scrollWidth > s.clientWidth + 0.5)
+        .map((s) => s.textContent);
+      if (cut.length) issues.push(`labels cut: ${cut.join(', ')}`);
+      // Island cells as drawMap lays them out: 3 px side margin, 13 px sun strip on top, 3 px bottom margin.
+      const cell = map && matchMedia('(pointer: coarse)').matches ? { w: (map.w - 6) / 4, h: (map.h - 16) / 4 } : null;
+      return { issues, cell };
+    }, lang);
+    if (m.cell && !meetsTouchTargetSize(m.cell.w, m.cell.h)) {
+      m.issues.push(`map island cell ${m.cell.w.toFixed(1)}×${m.cell.h.toFixed(1)} px under ${MIN_TOUCH_CSS_PX}`);
+    }
+    if (m.issues.length) fail(`${label} [${lang}]: HUD layout ${m.issues.join(' | ')}`);
+  }
+  await page.evaluate(() => {
+    const sel = document.getElementById('setLang');
+    if (sel && sel.value !== 'en') {
+      sel.value = 'en';
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  });
+}
 
 try {
   for (const vp of VIEWPORTS) {
@@ -282,6 +345,13 @@ try {
       await page.click('#go', playOpts);
     }
     await page.waitForTimeout(800);
+
+    await checkHudLayout(page, `${name} map ${isCompactMobile ? 'open' : 'default'}`);
+    if (isCompactMobile) {
+      await page.evaluate(() => document.getElementById('mapToggle').click());
+      await checkHudLayout(page, `${name} map closed`);
+      await page.evaluate(() => document.getElementById('mapToggle').click());
+    }
 
     if (name === 'desktop') {
       const amb = await page.evaluate(() => {

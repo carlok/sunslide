@@ -24,7 +24,7 @@ describe('render-loop-policy', () => {
         gameState,
         paused: true,
         tilesAnimating: true,
-        renderedPaused: false,
+        renderedStill: false,
       });
       expect(first).toMatchObject({ render: true, simulate: false, advanceClock: false });
       const next = planRenderLoopFrame({
@@ -32,9 +32,9 @@ describe('render-loop-policy', () => {
         gameState,
         paused: true,
         tilesAnimating: true,
-        renderedPaused: true,
+        renderedStill: true,
       });
-      expect(next).toEqual({ advanceClock: false, simulate: false, render: false, continueLoop: false });
+      expect(next).toEqual({ advanceClock: false, simulate: false, render: false, continueLoop: false, still: true });
     }
   });
 
@@ -44,13 +44,14 @@ describe('render-loop-policy', () => {
       gameState: 'title',
       paused: false,
       tilesAnimating: false,
-      renderedPaused: false,
+      renderedStill: false,
     });
     expect(p).toEqual({
       advanceClock: false,
       simulate: false,
       render: false,
       continueLoop: false,
+      still: false,
     });
   });
 
@@ -60,7 +61,7 @@ describe('render-loop-policy', () => {
       gameState: 'title',
       paused: false,
       tilesAnimating: false,
-      renderedPaused: false,
+      renderedStill: false,
     });
     expect(p.continueLoop && p.render && p.simulate).toBe(true);
   });
@@ -71,7 +72,7 @@ describe('render-loop-policy', () => {
       gameState: 'play',
       paused: true,
       tilesAnimating: false,
-      renderedPaused: true,
+      renderedStill: true,
     });
     expect(p.continueLoop).toBe(false);
     expect(p.render).toBe(false);
@@ -83,11 +84,49 @@ describe('render-loop-policy', () => {
       gameState: 'play',
       paused: true,
       tilesAnimating: false,
-      renderedPaused: false,
+      renderedStill: false,
     });
     expect(p.render).toBe(true);
     expect(p.continueLoop).toBe(true);
     expect(p.simulate).toBe(false);
+  });
+
+  it('holds a reduced-motion title or game-over still after one frame', () => {
+    for (const gameState of ['title', 'over']) {
+      expect(sceneNeedsAnimation({ gameState, paused: false, tilesAnimating: false, reducedMotion: true })).toBe(false);
+      const first = planRenderLoopFrame({
+        documentHidden: false,
+        gameState,
+        paused: false,
+        tilesAnimating: false,
+        renderedStill: false,
+        reducedMotion: true,
+      });
+      expect(first).toEqual({ advanceClock: false, simulate: false, render: true, continueLoop: true, still: true });
+      const next = planRenderLoopFrame({
+        documentHidden: false,
+        gameState,
+        paused: false,
+        tilesAnimating: false,
+        renderedStill: true,
+        reducedMotion: true,
+      });
+      expect(next).toMatchObject({ render: false, continueLoop: false, still: true });
+    }
+  });
+
+  it('reduced motion never stills play, warp or the win screen', () => {
+    for (const gameState of ['play', 'warp', 'dying', 'clear', 'win']) {
+      const p = planRenderLoopFrame({
+        documentHidden: false,
+        gameState,
+        paused: false,
+        tilesAnimating: false,
+        renderedStill: true,
+        reducedMotion: true,
+      });
+      expect(p).toMatchObject({ advanceClock: true, simulate: true, render: true, continueLoop: true, still: false });
+    }
   });
 
   it('resumeClockAfterHidden returns the visible timestamp', () => {

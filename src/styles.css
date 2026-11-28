@@ -27,6 +27,7 @@ a{color:var(--teal)}
 #fx{pointer-events:none}
 #toast{position:absolute;left:8px;right:8px;top:11%;text-align:center;font-weight:800;font-size:18px;letter-spacing:.03em;text-shadow:0 2px 12px #000,0 0 18px rgba(255,210,94,.45);pointer-events:none;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;z-index:3}
 #toast.on{opacity:1;transform:none}
+.reduced-motion #toast{transform:none;transition:opacity .25s}
 .menu-btn{position:absolute;left:calc(8px + env(safe-area-inset-left));top:calc(8px + env(safe-area-inset-top));z-index:8;width:40px;height:36px;min-width:var(--touch-min);min-height:var(--touch-min);border-radius:10px;border:1px solid var(--line);background:rgba(12,17,48,.72);display:flex;align-items:center;justify-content:center;padding:0;touch-action:manipulation}
 .menu-btn:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .menu-glyph{display:block;width:18px;height:2px;background:var(--ink);border-radius:1px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink)}
@@ -66,7 +67,7 @@ a{color:var(--teal)}
 .green-pct{flex:none;font-variant-numeric:tabular-nums;color:var(--ink);min-width:2.5em}
 .green-goal.celebrate .green-ring{animation:green-pulse .9s ease-out 1}
 @keyframes green-pulse{50%{box-shadow:0 0 10px rgba(110,207,90,.65);transform:scale(1.08)}}
-@media (prefers-reduced-motion:reduce){.green-goal.celebrate .green-ring{animation:none}}
+.reduced-motion .green-goal.celebrate .green-ring{animation:none}
 #overlay > *{pointer-events:auto}
 /* Title / pause modals sit above the HUD; never let the dock steal taps on PLAY. */
 #stage:has(#ov:not(.hide)) #overlay,
@@ -95,9 +96,9 @@ a{color:var(--teal)}
 #mapPanel{width:100%}
 #mapPanel.map-hidden{display:none}
 #map{width:100%;aspect-ratio:1.5;display:block;border-radius:10px;background:#0b1630;touch-action:none;cursor:pointer}
-#mapcap{font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;text-align:center;margin:4px 0 0}
 /* Touch: a squarer map keeps each island cell at least 44 CSS px tall (13 px sun strip + 4 rows; see drawMap). */
 @media (pointer:coarse){#map{aspect-ratio:1.1}}
+#mapcap{font-size:11px;color:var(--dim);letter-spacing:.06em;text-transform:uppercase;text-align:center;margin:4px 0 0}
 #pad{flex:none;display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(3,42px);gap:4px;touch-action:none;justify-self:end}
 #pad button{border:1px solid var(--line);background:rgba(12,17,48,.85);border-radius:12px;font-size:17px;touch-action:manipulation;display:flex;align-items:center;justify-content:center;min-width:var(--touch-min);min-height:var(--touch-min)}
 #pad button:active,#pad button.on{background:#1b2468;border-color:var(--teal)}
@@ -113,7 +114,7 @@ a{color:var(--teal)}
 .rules summary::-webkit-details-marker{display:none}
 .rules summary::after{content:'▾';transition:transform .15s}
 .rules[open] summary::after{transform:rotate(180deg)}
-@media (prefers-reduced-motion:reduce){.rules summary::after{transition:none}}
+.reduced-motion .rules summary::after{transition:none}
 .rules summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:8px}
 .rules ul{margin:4px 0 6px}
 /* Pause / view do nothing on the title, game-over and win screens. */
@@ -151,10 +152,10 @@ a{color:var(--teal)}
   #hud{font-size:15px}
   #pad{display:none}
 }
-@media (orientation:landscape) and (max-height:520px){
 /* Short landscape (phones on their side): one stacked dock no longer fits the height once the map is open,
    so the dock's pieces spread to the edges: stats along the top between the menu and the toolbar,
    d-pad bottom-left for the left thumb, map bottom-right for the right. */
+@media (orientation:landscape) and (max-height:520px){
   #overlay{display:contents}
   #greenGoal,#hud,#status,#clearStars,#mapbox,#pad{position:absolute;z-index:5}
   #hud,#status,#clearStars,#mapbox{border-radius:12px;border:1px solid rgba(40,49,106,.55);background:rgba(4,5,13,.7);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -166,8 +167,8 @@ a{color:var(--teal)}
   #mapbox{right:calc(8px + env(safe-area-inset-right));bottom:calc(8px + env(safe-area-inset-bottom));width:min(240px,34vw);padding:6px;box-sizing:border-box}
   #pad{left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,var(--touch-min));grid-template-rows:repeat(3,var(--touch-min))}
   #mapcap{display:none}
-}
   #toast{top:calc(96px + env(safe-area-inset-top))}
+}
 @media (min-width:900px) and (min-height:700px){
   #overlay{width:min(360px,26vw)}
   #hud{font-size:16px}

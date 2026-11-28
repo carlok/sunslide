@@ -5,7 +5,7 @@ let qMode=store.get('quality','auto'); if(![ 'auto',0,1,2].includes(qMode)) qMod
 const Q_CAP_KEY='sunslide.qCap';
 const Q_CAP=(()=>{ try{ const v=sessionStorage.getItem(Q_CAP_KEY); return v==null?2:clamp(Math.round(+v)||0,0,2); }catch(e){ return 2; } })();
 function qLevelFor(mode){ return Math.min(mode==='auto'?2:mode,Q_CAP); }
-let qLevel=qLevelFor(qMode), pixelRatio=1, renderedPaused=false;
+let qLevel=qLevelFor(qMode), pixelRatio=1, renderedStill=false;
 let adaptiveDprState=createAdaptiveDprState({ deviceDpr: window.devicePixelRatio||1 });
 // Display cadence (~16.7 ms at 60 Hz, ~33 ms on 30 Hz panels / Low Power Mode / Energy Saver) and
 // the auto-quality controller that judges frames against it (src/logic/auto-quality.js).
@@ -60,9 +60,9 @@ function resize(){
   camera.aspect=w/h; applyMapViewOffset(w,h); camera.updateProjectionMatrix();
   fxDpr=Math.min(2,deviceCap); fxc.width=Math.round(w*fxDpr); fxc.height=Math.round(h*fxDpr);
   mapDpr=Math.min(2,deviceCap); mapC.width=Math.round(mapC.clientWidth*mapDpr); mapC.height=Math.round(mapC.clientHeight*mapDpr);
-  starMat.uniforms.uDpr.value=pixelRatio; renderedPaused=false;
-  // Resizing clears the canvases; while paused the loop is asleep, so wake it for one redraw.
-  if(paused||uiHold) wakeRenderLoop();
+  starMat.uniforms.uDpr.value=pixelRatio; renderedStill=false;
+  // Resizing clears the canvases; on a still frame (pause, reduced-motion title) the loop is asleep, so wake it for one redraw.
+  wakeRenderLoop();
 }
 // ResizeObserver callbacks run after this frame was drawn but before it is painted. Resizing there
 // clears the canvases and the browser paints them blank: a one-frame black/white flash on rotation,
@@ -72,15 +72,20 @@ let resizePending=false;
 function requestResize(){ resizePending=true; wakeRenderLoop(); }
 new ResizeObserver(requestResize).observe(stageEl);
 new ResizeObserver(requestResize).observe(mapC);
-let lastT=0, clockRan=false, renderLoopActive=false, pendingClockAlign=false;
+let lastT=0, clockRan=false, renderLoopActive=false, pendingClockAlign=false, lastPlanStill=false, framesRendered=0;
 function wakeRenderLoop(){
   if(renderLoopActive) return;
   renderLoopActive=true;
   requestAnimationFrame(frame);
 }
 function onDocumentVisible(){ pendingClockAlign=true; }
-addEventListener('pointerdown',()=>wakeRenderLoop(),{passive:true});
-addEventListener('keydown',()=>wakeRenderLoop());
+// Any input may change the picture (menu toggles, palette, language): redraw a still frame once.
+function invalidateStillFrame(){ renderedStill=false; wakeRenderLoop(); }
+addEventListener('pointerdown',invalidateStillFrame,{passive:true});
+addEventListener('keydown',invalidateStillFrame);
+addEventListener('change',invalidateStillFrame);
+// After the button's own handler (window sees the click last): PLAY has already left the still title.
+addEventListener('click',invalidateStillFrame);
 /* ---------- gamepad (standard mapping) ---------- */
 const PAD={idx:-1,prev:[],sel:-1};
 addEventListener('gamepadconnected',e=>{ PAD.idx=e.gamepad.index; PAD.sel=-1; say(tr('toast.gamepadOn'),2200); });
@@ -150,10 +155,14 @@ function frame(ts){
     gameState:state,
     paused:held,
     tilesAnimating:tiles.some(t=>t.anim),
-    renderedPaused,
+    renderedStill,
+    reducedMotion:REDUCED,
   });
   if(plan.continueLoop){ requestAnimationFrame(frame); renderLoopActive=true; }
   else { renderLoopActive=false; schedulePadIdlePoll(); }
+  // Leaving a still frame (pause, or a reduced-motion title) must not replay the idle time as one step.
+  if(lastPlanStill&&plan.advanceClock) pendingClockAlign=true;
+  lastPlanStill=plan.still;
 
   if(pendingClockAlign){ lastT=resumeClockAfterHidden(ts/1000); pendingClockAlign=false; }
   const now=ts/1000;
@@ -172,7 +181,7 @@ function frame(ts){
   if(plan.simulate&&!held) update(dt);
   if(plan.render){
     syncScene(now,dt); render(); drawFx(now,dt); drawMap(now); hud();
-    renderedPaused=held;
+    renderedStill=plan.still; framesRendered++;
   }
   perfSample(frameMs,performance.now()-workStart);
 }

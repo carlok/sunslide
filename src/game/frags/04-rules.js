@@ -373,4 +373,6 @@ function startGame(){
   $('ov').classList.add('hide'); $('wBlock').classList.add('hide'); say(tr('toast.ready'),1200); SFX.start();
   if(typeof syncAmbientGreen==='function') syncAmbientGreen();
   if(typeof window.__ssOnGameStart==='function') window.__ssOnGameStart();
+  // A reduced-motion title sleeps on a still frame; a gamepad or scripted start sends no DOM input to wake it.
+  invalidateStillFrame();
 }

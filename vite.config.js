@@ -116,6 +116,7 @@ import {
   tickAutoQuality,
 } from './src/logic/auto-quality.js';
 import { isCaught } from './src/logic/catch.js';
+import { wave, blinkOff } from './src/logic/motion.js';
 import { t as tr } from './src/i18n/index.js';
 
 const settingsStore = createStore();
@@ -366,6 +367,9 @@ export function startSunslide() {
         postPipelinePending: !!pendingComposer,
         viewOffsetY: camera.view && camera.view.enabled ? camera.view.offsetY : 0,
         programs: renderer.info.programs ? renderer.info.programs.length : null,
+        renderLoopActive,
+        renderedStill,
+        framesRendered,
         info: renderer.info,
       };
     },

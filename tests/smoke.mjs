@@ -739,6 +739,49 @@ try {
     if (errors.length) fail(`${name}: console errors\n  ` + errors.slice(0, 5).join('\n  '));
     await ctx.close();
   }
+
+  // Reduced motion: the title orbit stops and the loop sleeps on a still frame; PLAY wakes it.
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 640 }, reducedMotion: 'reduce' });
+    await ctx.addInitScript(() => {
+      window.__ssSmokeNoFullscreen = true;
+      try {
+        localStorage.setItem('sunslide.tutorialSeen', JSON.stringify(true));
+      } catch {
+        /* private mode */
+      }
+    });
+    const page = await ctx.newPage();
+    await page.goto(baseUrl + '?q=0', { waitUntil: 'load' });
+    await page.waitForFunction(() => !!window.__sunslide, null, { timeout: 30_000 });
+    await page.waitForTimeout(2500);
+    const read = () =>
+      page.evaluate(() => {
+        const m = window.__sunslide.getRenderMetrics();
+        return {
+          camLon: window.__sunslide.getCamPose().camLon,
+          frames: m.framesRendered,
+          active: m.renderLoopActive,
+          still: m.renderedStill,
+          cls: document.documentElement.classList.contains('reduced-motion'),
+        };
+      });
+    const a = await read();
+    await page.waitForTimeout(1500);
+    const b = await read();
+    if (!a.cls) fail('reduced motion: <html> lacks the reduced-motion class');
+    if (Math.abs(b.camLon - a.camLon) > 1e-6) fail(`reduced motion: title camera still orbits ${JSON.stringify({ a, b })}`);
+    if (b.frames !== a.frames || b.active || !b.still) fail(`reduced motion: title loop did not go idle ${JSON.stringify({ a, b })}`);
+    await page.evaluate(() => document.getElementById('go').click());
+    // SwiftShader takes a while over the first play frame (the sector is built on PLAY).
+    await page
+      .waitForFunction((f) => window.__sunslide.getRenderMetrics().framesRendered > f + 1, b.frames, { timeout: 30_000 })
+      .catch(() => {});
+    const c = await read();
+    if (!(c.frames > b.frames + 1) || !c.active) fail(`reduced motion: PLAY did not wake the loop ${JSON.stringify({ b, c })}`);
+    console.log('reduced-motion', { titleFrames: [a.frames, b.frames], playFrames: c.frames });
+    await ctx.close();
+  }
 } finally {
   clearTimeout(smokeDeadline);
   await browser.close().catch(() => {});

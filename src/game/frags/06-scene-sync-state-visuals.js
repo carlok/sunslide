@@ -10,12 +10,12 @@ function syncTiles(time){
     const ghost=slidePreview&&slidePreview.id===T.id&&!T.anim;
     if(age<2.5){ T.mFloor.emissive.copy(C_BLOOM); T.mFloor.emissiveIntensity=0.35*(1-age/2.5); }
     else if(ghost){ const lit=L>=CFG.slideLight; T.mFloor.emissive.copy(lit?C_HI:C_HIDARK); T.mFloor.emissiveIntensity=ghostEmissiveIntensity(slidePreview.pull,REDUCED)*(lit?1:0.85); T.mWall.emissive.copy(lit?C_GOLDE:C_HIDARK); T.mWall.emissiveIntensity=0.06+0.12*ghostPreviewBlend(slidePreview.pull,REDUCED); }
-  else if(T.id===padSel){ T.mFloor.emissive.copy(L>=CFG.slideLight?C_WHITE:C_HIDARK); T.mFloor.emissiveIntensity=0.22+0.12*Math.sin(time*8); }
+  else if(T.id===padSel){ T.mFloor.emissive.copy(L>=CFG.slideLight?C_WHITE:C_HIDARK); T.mFloor.emissiveIntensity=0.22+0.12*wave(time,8,REDUCED); }
     else if(elig.has(T.id)){
       const lit=L>=CFG.slideLight;
       T.mFloor.emissive.copy(lit?C_HI:C_HIDARK);
       T.mFloor.emissiveIntensity=movableHighlightIntensity(time,lit,REDUCED)*(lit?1:0.9);
-      T.mWall.emissive.copy(lit?C_GOLDE:C_HIDARK); T.mWall.emissiveIntensity=lit?0.06+0.05*Math.sin(time*4.5):0.03;
+      T.mWall.emissive.copy(lit?C_GOLDE:C_HIDARK); T.mWall.emissiveIntensity=lit?0.06+0.05*wave(time,4.5,REDUCED):0.03;
     }
     else { T.mFloor.emissiveIntensity=0; T.mWall.emissive.copy(home?C_GOLDE:C_BLACK); }
   }
@@ -83,8 +83,8 @@ function syncBubbles(time){
         _P.copy(_R).multiplyScalar(1+0.04+bob+lf);
         _M.makeScale(0.031*(1+0.05*wob),0.031*(1-0.05*wob),0.031*(1+0.05*wob)).setPosition(_P); bigBubbles.setMatrixAt(ng,_M);
         _Q.setFromUnitVectors(_Y,_R); _Q2.setFromAxisAngle(_R,time*2.2+i); _Q.premultiply(_Q2);
-        const ps=(home?0.021:0.0175)*(1+0.08*Math.sin(time*4+i)); _M.compose(_P,_Q,_S.set(ps,ps,ps)); prismSeeds.setMatrixAt(np,_M);
-        prismSeeds.setColorAt(np,_prismCol.setHSL(((time*0.35+i*0.13+T.id*0.21)%1+1)%1,1,0.55));
+        const ps=(home?0.021:0.0175)*(1+0.08*wave(time,4,REDUCED,i)); _M.compose(_P,_Q,_S.set(ps,ps,ps)); prismSeeds.setMatrixAt(np,_M);
+        prismSeeds.setColorAt(np,_prismCol.setHSL((((REDUCED?0:time*0.35)+i*0.13+T.id*0.21)%1+1)%1,1,0.55));
         // Shell shares the sunstone mesh; keep gems in step with a zero-size gem.
         _M.makeScale(0,0,0).setPosition(_P); gems.setMatrixAt(ng,_M); ng++; np++;
       } else if(v===2&&ng<16){
@@ -106,7 +106,7 @@ function syncFrog(time,dt){
   poseObject(frog.root,w[0],w[1],lift+0.001,frog.yaw);
   let hy=0, sy=1;
   if(state==='play'&&a.moving){ const h=Math.sin(Math.PI*a.prog); hy=h*0.018; sy=1+0.09*h-0.1*Math.pow(1-h,4); }
-  else sy=1+0.025*Math.sin(time*3.2);
+  else sy=1+0.025*wave(time,3.2,REDUCED);
   const sxz=1/Math.sqrt(sy); frog.hop.position.y=hy; frog.hop.scale.set(sxz,sy,sxz);
   frog.blinkT-=dt; let ey=1;
   if(frog.blinkT<0){ ey=Math.max(0.08,Math.abs(frog.blinkT*10+1)); if(frog.blinkT<-0.2) frog.blinkT=2+Math.random()*3; }
@@ -119,10 +119,10 @@ function syncFrog(time,dt){
     else { const u=clamp((warpT-0.55)/0.95,0,1); sc*=Math.min(1,0.3+u*2.5); frog.hop.position.y=0.17*Math.sin(Math.PI*u); frog.hop.rotateX(0); frog.hop.rotation.x=-u*TAU; }
   } else frog.hop.rotation.x=0;
   frog.root.scale.setScalar(sc);
-  frog.root.visible=!(state==='play'&&invuln>0&&readyT<=0&&(Math.floor(time*6)&1)&&invuln<0.8);
+  frog.root.visible=!(state==='play'&&invuln>0&&readyT<=0&&blinkOff(time,6,REDUCED)&&invuln<0.8);
   // firefly companion lights the way at night
   const night=1-lightAt(w[0],w[1]), ang=time*2.3;
-  firefly.position.copy(frog.root.position).addScaledVector(_R,0.085+0.01*Math.sin(time*3.1)).addScaledVector(_E,Math.cos(ang)*0.045).addScaledVector(_N,Math.sin(ang)*0.045);
+  firefly.position.copy(frog.root.position).addScaledVector(_R,0.085+0.01*wave(time,3.1,REDUCED)).addScaledVector(_E,Math.cos(ang)*0.045).addScaledVector(_N,Math.sin(ang)*0.045);
   ffLight.intensity=0.002+0.016*night; ffGlow.material.opacity=0.35+0.65*night;
   firefly.visible=state!=='dying';
 }
@@ -148,7 +148,7 @@ function syncBats(time,dt){
     const lid=g.asleep?0.08:1;
     for(const e of o.eyes) e.scale.y=lid;
     for(const b of o.brows) b.visible=!g.asleep&&!scared;
-    if(scared){ o.fur.color.copy(fright<2&&(Math.floor(time*6)&1)?o.flashC:o.scaredC); o.eyeM.emissive.copy(C_WHITE); o.eyeM.emissiveIntensity=1.2; o.body.position.set((Math.random()-0.5)*0.002,0,(Math.random()-0.5)*0.002); }
+    if(scared){ o.fur.color.copy(fright<2&&(REDUCED||blinkOff(time,6,false))?o.flashC:o.scaredC); o.eyeM.emissive.copy(C_WHITE); o.eyeM.emissiveIntensity=1.2; o.body.position.set(REDUCED?0:(Math.random()-0.5)*0.002,0,REDUCED?0:(Math.random()-0.5)*0.002); }
     else { o.fur.color.copy(o.furC); o.eyeM.emissive.copy(o.col); o.eyeM.emissiveIntensity=g.asleep?0:0.5+2.8*night; o.body.position.set(0,g.asleep?0:0.004*Math.sin(time*fl+i*2.1),0); }
     o.zz.forEach((z,k)=>{ z.visible=g.asleep; if(!g.asleep) return; const ph=(time*0.55+k*0.5)%1;
       z.position.copy(o.root.position).addScaledVector(_R,0.035+ph*0.05).addScaledVector(_E,0.012+ph*0.02);
@@ -164,7 +164,7 @@ function syncSky(){
 }
 function updateCameraTarget(dt){
   if(ecologyCaptureHold) return;
-  if(state==='title'||state==='over'){ camLon=mod(camLon+dt*0.12,TAU); camLat+=(CAMERA.titleCamLat-camLat)*Math.min(1,dt); zoomTarget=1; }
+  if(state==='title'||state==='over'){ camLon=mod(camLon+(REDUCED?0:dt*0.12),TAU); camLat+=(CAMERA.titleCamLat-camLat)*Math.min(1,dt); zoomTarget=1; }
   else {
     const w=actorWorld(player), k=Math.min(1,dt*(state==='warp'?(REDUCED?3:4):(REDUCED?3:5)));
     camLon=mod(camLon+angD(gx2lon(w[0])-camLon)*k,TAU); camLat+=(gy2lat(w[1])-camLat)*k;

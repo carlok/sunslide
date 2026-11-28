@@ -1018,8 +1018,9 @@ const berry3=new THREE.Group();
 function syncBerry(time){
   berry3.visible=!!berry; if(!berry) return;
   const T=tiles[berry.t], p=tilePos(T);
-  poseObject(berry3,p.x+berry.x+0.5,p.y+berry.y+0.5,liftOf(T)+0.05+0.008*Math.sin(time*3),time*1.5);
-  berry3.scale.setScalar(1.6+0.15*Math.sin(time*5)); if(berry.ttl<3&&(Math.floor(time*8)&1)) berry3.visible=false;
+  poseObject(berry3,p.x+berry.x+0.5,p.y+berry.y+0.5,liftOf(T)+0.05+0.008*wave(time,3,REDUCED),time*1.5);
+  // Expiring berry: blinks with full motion; with reduced motion it shrinks steadily instead.
+  berry3.scale.setScalar((1.6+0.15*wave(time,5,REDUCED))*(REDUCED&&berry.ttl<3?0.55+0.45*Math.max(0,berry.ttl)/3:1)); if(berry.ttl<3&&blinkOff(time,8,REDUCED)) berry3.visible=false;
 }
 /* ---------- shooting stars ---------- */
 const meteors=[0,1].map(()=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)); g.setAttribute('color',new THREE.BufferAttribute(new Float32Array([3,3,3.2,0,0,0]),3));
@@ -1080,7 +1081,7 @@ function poseVortex(v,t,x,y,open,crack,time,size){
   const T=tiles[t], p=tilePos(T);
   poseObject(v.g,p.x+x+0.5,p.y+y+0.5,liftOf(T)+0.0012,0); v.g.visible=true;
   v.m.scale.setScalar(size); v.m.material.uniforms.uOpen.value=open; v.m.material.uniforms.uCrack.value=crack;
-  for(let i=0;i<10;i++){ const a=i/10*TAU+hash(t,x,i)*0.4, rr=size*(0.32+0.12*open), jig=crack*0.004*Math.sin(time*40+i*3);
+  for(let i=0;i<10;i++){ const a=i/10*TAU+hash(t,x,i)*0.4, rr=size*(0.32+0.12*open), jig=crack*0.004*wave(time,40,REDUCED,i*3);
     _M.compose(_P.set(Math.cos(a)*rr,0.002+jig+(1-open)*0.0,Math.sin(a)*rr),_Q.setFromAxisAngle(_Y,a*3+i),_S.setScalar(0.006+0.004*hash(i,t,y)+open*0.002)); v.rocks.setMatrixAt(i,_M); }
   v.rocks.instanceMatrix.needsUpdate=true;
 }

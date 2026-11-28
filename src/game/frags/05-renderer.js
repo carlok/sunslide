@@ -167,24 +167,6 @@ flowers.frustumCulled=false; scene.add(flowers);
 })();
 
 /* ---------- islands: sphere-mapped standard materials (shadows work) ---------- */
-const SPH_HEAD=`
-uniform vec2 uOff; uniform float uLift;
-void sphFrame(out vec3 R,out vec3 E,out vec3 Nn){
-  float gx=uOff.x+position.x, gy=uOff.y+position.y;
-  float lon=gx*${CW.toFixed(9)}, lat=${LATR.toFixed(9)}-gy*${CH.toFixed(9)};
-  float cl=cos(lat), sl=sin(lat), co=cos(lon), so=sin(lon);
-  R=vec3(cl*so,sl,cl*co); E=vec3(co,0.0,-so); Nn=vec3(-sl*so,cl,-sl*co);
-}`;
-const SPH_NORMAL=`vec3 sR0,sE0,sN0; sphFrame(sR0,sE0,sN0);
-vec3 objectNormal=normalize(normal.x*sE0-normal.y*sN0+normal.z*sR0);
-#ifdef USE_TANGENT
-vec3 objectTangent=vec3(tangent.xyz);
-#endif`;
-const SPH_POS=`vec3 sR1,sE1,sN1; sphFrame(sR1,sE1,sN1);
-vec3 transformed=sR1*(1.0+position.z+uLift);
-#ifdef USE_ALPHAHASH
-vPosition=vec3(position);
-#endif`;
 const SPH_HEAD_BATCH=`
 uniform vec2 uTileOff[${NT}];
 uniform float uTileLift[${NT}];
@@ -346,21 +328,6 @@ function syncTileBatchUniforms(){
     uLampEmissive[T.id].copy(T.mLamp.emissive); uLampEmissiveI[T.id]=T.mLamp.emissiveIntensity;
   }
 }
-function sphMat(mat,T){
-  mat.onBeforeCompile=sh=>{
-    sh.uniforms.uOff=T.uOff; sh.uniforms.uLift=T.uLift;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+SPH_HEAD)
-      .replace('#include <beginnormal_vertex>',SPH_NORMAL).replace('#include <begin_vertex>',SPH_POS);
-  };
-  mat.customProgramCacheKey=()=>'sphere-tile';
-  return mat;
-}
-function sphMesh(mat,T,cast,recv){
-  const m=new THREE.Mesh(new THREE.BufferGeometry(),sphMat(mat,T));
-  m.frustumCulled=false; m.castShadow=cast; m.receiveShadow=recv;
-  if(cast) m.customDepthMaterial=sphMat(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}),T);
-  return m;
-}
 /* Geometry is authored in tile space (x,y in cells, z in world units). The tile->sphere map
    mirrors handedness, so triangles are oriented against their normals and stored reversed. */
 const ZS=6;
@@ -509,14 +476,6 @@ function rebuildTile(T){
   }
 }
 function refreshTiles(){ for(const T of tiles) if(T.batchFloorId!=null) rebuildTile(T); }
-function disposeTileRender(T){
-  if(T.batchFloorId==null) return;
-  floorBatch.setVisibleAt(T.batchFloorId,false);
-  wallBatch.setVisibleAt(T.batchWallId,false);
-  lampBatch.setVisibleAt(T.batchLampId,false);
-  slabBatch.setVisibleAt(T.batchSlabId,false);
-  T.batchFloorId=T.batchWallId=T.batchLampId=T.batchSlabId=null;
-}
 
 /* ---------- bubbles & sunstones ---------- */
 const BUB_MAX=520;

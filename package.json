@@ -11,7 +11,7 @@
     "test": "npm run test:unit && npm run test:smoke",
     "test:unit": "vitest run --coverage",
     "test:smoke": "node tests/smoke.mjs",
-    "lint": "eslint src/logic tests scripts",
+    "lint": "eslint src/logic tests scripts && node scripts/lint-frags.mjs",
     "hero": "node scripts/capture-hero.mjs",
     "shadow:repro": "node scripts/shadow-repro.mjs",
     "i18n:screenshots": "node scripts/i18n-screenshots.mjs",

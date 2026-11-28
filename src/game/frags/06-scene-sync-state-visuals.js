@@ -104,7 +104,7 @@ function syncFrog(time,dt){
   if(state==='dying') frog.yaw+=dt*14;
   else if(a.dir>=0) frog.yaw+=angD(DIRYAW[a.dir]-frog.yaw)*Math.min(1,dt*16);
   poseObject(frog.root,w[0],w[1],lift+0.001,frog.yaw);
-  let hy=0, sy=1;
+  let hy=0, sy;
   if(state==='play'&&a.moving){ const h=Math.sin(Math.PI*a.prog); hy=h*0.018; sy=1+0.09*h-0.1*Math.pow(1-h,4); }
   else sy=1+0.025*wave(time,3.2,REDUCED);
   const sxz=1/Math.sqrt(sy); frog.hop.position.y=hy; frog.hop.scale.set(sxz,sy,sxz);
@@ -199,7 +199,7 @@ function syncScene(time,dt){
   if(!paused) updateParticles(dt);
   placeCamera();
   { let lit, z=smooth(clamp(zoomT,0,1));
-    if(ecologyCaptureHold){ skyDay=ecologyCaptureSkyDay; lit=skyDay; }
+    if(ecologyCaptureHold) skyDay=ecologyCaptureSkyDay;
     else { const w=actorWorld(player); lit=(state==='title'||state==='over')?0.15:lightAt(w[0],w[1]); skyDay+=(lit*(1-0.7*z)-skyDay)*Math.min(1,dt*1.5); }
     const w=actorWorld(player);
     frameAt(w[0],w[1]); skyMat.uniforms.uUp.value.copy(_R); skyMat.uniforms.uDay.value=skyDay; starMat.uniforms.uDay.value=skyDay;

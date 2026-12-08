@@ -126,8 +126,22 @@ export function planCellDecor(tileId, x, y) {
   return decor.slice(0, ECOLOGY.maxDecorPerCell);
 }
 
-/** 0–1 HSL green meadow base (seeded per maze cell). */
-export function ecologyPatchColor(tileId, x, y) {
+/**
+ * Colour-blind meadow: deep teal. The green meadow lands on top of the orange colour-blind islands for
+ * protanopes and deuteranopes (ΔE ≈ 0); this ramp stays ΔE ≥ 30 from every colour-blind island under
+ * normal, protan and deutan vision (guarded in tests/unit/bubble-contrast.test.js).
+ */
+export const MEADOW_CB = { h: 0.44, hSpread: 0.06, s: [0.2, 0.4], l: [0.22, 0.3] };
+
+/** 0–1 HSL meadow base (seeded per maze cell): green, or MEADOW_CB with the colour-blind palette. */
+export function ecologyPatchColor(tileId, x, y, colorBlind = false) {
+  if (colorBlind) {
+    return {
+      h: MEADOW_CB.h + (rng(tileId, x, y, 90) - 0.5) * MEADOW_CB.hSpread,
+      s: MEADOW_CB.s[0] + rng(tileId, x, y, 91) * (MEADOW_CB.s[1] - MEADOW_CB.s[0]),
+      l: MEADOW_CB.l[0] + rng(tileId, x, y, 92) * (MEADOW_CB.l[1] - MEADOW_CB.l[0]),
+    };
+  }
   const h = 0.3 + (rng(tileId, x, y, 90) - 0.5) * 0.18;
   const s = 0.45 + rng(tileId, x, y, 91) * 0.35;
   const l = 0.26 + rng(tileId, x, y, 92) * 0.2;
@@ -144,8 +158,8 @@ function hslChannel(p, q, t) {
 }
 
 /** sRGB 0–1 (pass THREE.SRGBColorSpace to Color.setRGB). */
-export function ecologyPatchRgb(tileId, x, y) {
-  const { h, s, l } = ecologyPatchColor(tileId, x, y);
+export function ecologyPatchRgb(tileId, x, y, colorBlind = false) {
+  const { h, s, l } = ecologyPatchColor(tileId, x, y, colorBlind);
   if (s <= 0.0001) return { r: l, g: l, b: l };
   const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
   const p = 2 * l - q;

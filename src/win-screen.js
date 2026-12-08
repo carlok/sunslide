@@ -7,6 +7,7 @@ import {
 } from './logic/run-best.js';
 import { store } from './logic/store.js';
 import { onLocaleChange, t } from './i18n/index.js';
+import { trapTab } from './focus-trap.js';
 
 /**
  * Win overlay (sector clear): focus, Esc → menu, aria-live summary.
@@ -89,6 +90,15 @@ export function initWinScreen(handlers) {
 
   document.addEventListener('keydown', (e) => {
     if (wBlock?.classList.contains('hide')) return;
+    // aria-modal: Tab stays on the win card, unless the menu or tutorial is open over it (they trap their own).
+    if (e.key === 'Tab') {
+      const above = ['menuPanel', 'tutorialDialog'].some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hide');
+      });
+      if (!above) trapTab(wBlock, e);
+      return;
+    }
     // Enter is left to the focused button (Play again is focused on open), so Menu stays reachable.
     if (e.code === 'Escape') {
       e.preventDefault();

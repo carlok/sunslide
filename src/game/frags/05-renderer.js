@@ -167,24 +167,6 @@ flowers.frustumCulled=false; scene.add(flowers);
 })();
 
 /* ---------- islands: sphere-mapped standard materials (shadows work) ---------- */
-const SPH_HEAD=`
-uniform vec2 uOff; uniform float uLift;
-void sphFrame(out vec3 R,out vec3 E,out vec3 Nn){
-  float gx=uOff.x+position.x, gy=uOff.y+position.y;
-  float lon=gx*${CW.toFixed(9)}, lat=${LATR.toFixed(9)}-gy*${CH.toFixed(9)};
-  float cl=cos(lat), sl=sin(lat), co=cos(lon), so=sin(lon);
-  R=vec3(cl*so,sl,cl*co); E=vec3(co,0.0,-so); Nn=vec3(-sl*so,cl,-sl*co);
-}`;
-const SPH_NORMAL=`vec3 sR0,sE0,sN0; sphFrame(sR0,sE0,sN0);
-vec3 objectNormal=normalize(normal.x*sE0-normal.y*sN0+normal.z*sR0);
-#ifdef USE_TANGENT
-vec3 objectTangent=vec3(tangent.xyz);
-#endif`;
-const SPH_POS=`vec3 sR1,sE1,sN1; sphFrame(sR1,sE1,sN1);
-vec3 transformed=sR1*(1.0+position.z+uLift);
-#ifdef USE_ALPHAHASH
-vPosition=vec3(position);
-#endif`;
 const SPH_HEAD_BATCH=`
 uniform vec2 uTileOff[${NT}];
 uniform float uTileLift[${NT}];
@@ -346,21 +328,6 @@ function syncTileBatchUniforms(){
     uLampEmissive[T.id].copy(T.mLamp.emissive); uLampEmissiveI[T.id]=T.mLamp.emissiveIntensity;
   }
 }
-function sphMat(mat,T){
-  mat.onBeforeCompile=sh=>{
-    sh.uniforms.uOff=T.uOff; sh.uniforms.uLift=T.uLift;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\n'+SPH_HEAD)
-      .replace('#include <beginnormal_vertex>',SPH_NORMAL).replace('#include <begin_vertex>',SPH_POS);
-  };
-  mat.customProgramCacheKey=()=>'sphere-tile';
-  return mat;
-}
-function sphMesh(mat,T,cast,recv){
-  const m=new THREE.Mesh(new THREE.BufferGeometry(),sphMat(mat,T));
-  m.frustumCulled=false; m.castShadow=cast; m.receiveShadow=recv;
-  if(cast) m.customDepthMaterial=sphMat(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}),T);
-  return m;
-}
 /* Geometry is authored in tile space (x,y in cells, z in world units). The tile->sphere map
    mirrors handedness, so triangles are oriented against their normals and stored reversed. */
 const ZS=6;
@@ -397,6 +364,9 @@ function applyRendererTheme(cb){
   const t=highlightTheme(!!cb);
   C_HI.copy(COL(t.hi)); C_HIDARK.copy(COL(t.hiDark)); C_BLOOM.copy(COL(t.bloom));
   C_MOSS.copy(COL(cb?'#6aaee0':'#86b35a'));
+  seeds.material.color.set(cb?BUBBLE_COLORS.seedCb:BUBBLE_COLORS.seed);
+  seeds.material.emissive.set(cb?BUBBLE_COLORS.seedCbEmissive:BUBBLE_COLORS.seedEmissive);
+  ecoGrass.material.color.set(cb?GRASS_COLORS.colorBlind:GRASS_COLORS.standard);
 }
 function seamMask(T){
   if(T.anim) return 0;
@@ -509,14 +479,6 @@ function rebuildTile(T){
   }
 }
 function refreshTiles(){ for(const T of tiles) if(T.batchFloorId!=null) rebuildTile(T); }
-function disposeTileRender(T){
-  if(T.batchFloorId==null) return;
-  floorBatch.setVisibleAt(T.batchFloorId,false);
-  wallBatch.setVisibleAt(T.batchWallId,false);
-  lampBatch.setVisibleAt(T.batchLampId,false);
-  slabBatch.setVisibleAt(T.batchSlabId,false);
-  T.batchFloorId=T.batchWallId=T.batchLampId=T.batchSlabId=null;
-}
 
 /* ---------- bubbles & sunstones ---------- */
 const BUB_MAX=520;
@@ -593,7 +555,7 @@ const ecoPatches=inst(ecoPatchGeo,ecoPatchMat,ECO_PATCH_MAX,1);
 ecoPatches.receiveShadow=true;
 ecoPatches.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(ECO_PATCH_MAX*3),3);
 const _ecoCellCol=new THREE.Color();
-const ecoGrass=inst(new THREE.CylinderGeometry(0.35,0.45,1,4),new THREE.MeshStandardMaterial({color:'#6ec454',roughness:0.85}),ECOLOGY.maxDecorTotal,1);
+const ecoGrass=inst(new THREE.CylinderGeometry(0.35,0.45,1,4),new THREE.MeshStandardMaterial({color:GRASS_COLORS.standard,roughness:0.85}),ECOLOGY.maxDecorTotal,1);
 const ecoFlower=inst(new THREE.IcosahedronGeometry(0.35,0),new THREE.MeshStandardMaterial({color:'#ffb8d8',roughness:0.55,emissive:'#55152a',emissiveIntensity:0.25}),ECOLOGY.maxDecorTotal,1);
 const ecoTreeTrunk=inst(new THREE.CylinderGeometry(0.2,0.24,0.5,5),new THREE.MeshStandardMaterial({color:'#7a5a3a',roughness:0.95}),ECOLOGY.maxDecorTotal,1);
 const ecoTreeTop=inst(new THREE.ConeGeometry(0.38,0.7,6),new THREE.MeshStandardMaterial({color:'#3f9a48',roughness:0.88}),ECOLOGY.maxDecorTotal,1);
@@ -1018,8 +980,9 @@ const berry3=new THREE.Group();
 function syncBerry(time){
   berry3.visible=!!berry; if(!berry) return;
   const T=tiles[berry.t], p=tilePos(T);
-  poseObject(berry3,p.x+berry.x+0.5,p.y+berry.y+0.5,liftOf(T)+0.05+0.008*Math.sin(time*3),time*1.5);
-  berry3.scale.setScalar(1.6+0.15*Math.sin(time*5)); if(berry.ttl<3&&(Math.floor(time*8)&1)) berry3.visible=false;
+  poseObject(berry3,p.x+berry.x+0.5,p.y+berry.y+0.5,liftOf(T)+0.05+0.008*wave(time,3,REDUCED),time*1.5);
+  // Expiring berry: blinks with full motion; with reduced motion it shrinks steadily instead.
+  berry3.scale.setScalar((1.6+0.15*wave(time,5,REDUCED))*(REDUCED&&berry.ttl<3?0.55+0.45*Math.max(0,berry.ttl)/3:1)); if(berry.ttl<3&&blinkOff(time,8,REDUCED)) berry3.visible=false;
 }
 /* ---------- shooting stars ---------- */
 const meteors=[0,1].map(()=>{ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3)); g.setAttribute('color',new THREE.BufferAttribute(new Float32Array([3,3,3.2,0,0,0]),3));
@@ -1080,7 +1043,7 @@ function poseVortex(v,t,x,y,open,crack,time,size){
   const T=tiles[t], p=tilePos(T);
   poseObject(v.g,p.x+x+0.5,p.y+y+0.5,liftOf(T)+0.0012,0); v.g.visible=true;
   v.m.scale.setScalar(size); v.m.material.uniforms.uOpen.value=open; v.m.material.uniforms.uCrack.value=crack;
-  for(let i=0;i<10;i++){ const a=i/10*TAU+hash(t,x,i)*0.4, rr=size*(0.32+0.12*open), jig=crack*0.004*Math.sin(time*40+i*3);
+  for(let i=0;i<10;i++){ const a=i/10*TAU+hash(t,x,i)*0.4, rr=size*(0.32+0.12*open), jig=crack*0.004*wave(time,40,REDUCED,i*3);
     _M.compose(_P.set(Math.cos(a)*rr,0.002+jig+(1-open)*0.0,Math.sin(a)*rr),_Q.setFromAxisAngle(_Y,a*3+i),_S.setScalar(0.006+0.004*hash(i,t,y)+open*0.002)); v.rocks.setMatrixAt(i,_M); }
   v.rocks.instanceMatrix.needsUpdate=true;
 }

@@ -2,7 +2,7 @@ let pauseReturnFocus=null;
 function setPaused(p){
   if(p&&state!=='play'&&state!=='dying'&&state!=='warp') return;
   const was=paused;
-  paused=p; renderedPaused=false; $('pause').classList.toggle('hide',!p); syncButtons();
+  paused=p; renderedStill=false; $('pause').classList.toggle('hide',!p); syncButtons();
   if(!p&&typeof refreshShadowMap==='function') refreshShadowMap();
   // Resume from the current time: otherwise the first frame runs a clamped 50 ms catch-up step.
   if(!p&&was&&typeof onDocumentVisible==='function') onDocumentVisible();
@@ -23,7 +23,7 @@ function setUiHold(key,on){
   if(on) uiHoldKeys.add(key); else uiHoldKeys.delete(key);
   const next=uiHoldKeys.size>0;
   if(next===uiHold) return;
-  uiHold=next; renderedPaused=false;
+  uiHold=next; renderedStill=false;
   if(!next&&typeof refreshShadowMap==='function') refreshShadowMap();
   if(!next&&typeof onDocumentVisible==='function') onDocumentVisible();
   if(typeof wakeRenderLoop==='function') wakeRenderLoop();
@@ -57,6 +57,8 @@ function uiModalOpen(){
 }
 addEventListener('keydown',e=>{
   if(uiModalOpen()) return;
+  // The pause card is aria-modal: Tab cycles its buttons instead of wandering onto the toolbar behind it.
+  if(e.key==='Tab'){ if(paused&&!$('pause').classList.contains('hide')) trapTab($('pause'),e); return; }
   const t=e.target;
   // Form controls keep their own keys (arrows change a select, Space ticks a checkbox).
   if(t&&t.closest&&t.closest('input,select,textarea')) return;

@@ -15,9 +15,13 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, ri=n=>(Math.random(
 const hash=(a,b,c)=>{ const s=Math.sin(a*127.1+b*311.7+c*74.7)*43758.5453; return s-Math.floor(s); };
 const $=id=>document.getElementById(id);
 let REDUCED=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+// CSS keys its reduced-motion rules off this class, so the in-game setting applies as well as the OS one.
+const syncReducedClass=()=>document.documentElement.classList.toggle('reduced-motion',REDUCED);
+syncReducedClass();
 function applyReducedFromSettings(pref){
   const sys=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
   REDUCED=resolveReducedMotion(pref,sys);
+  syncReducedClass();
 }
 const store={get(k,d){try{const v=localStorage.getItem('sunslide.'+k);return v===null?d:JSON.parse(v);}catch(e){return d;}},
   set(k,v){try{localStorage.setItem('sunslide.'+k,JSON.stringify(v));}catch(e){}}};

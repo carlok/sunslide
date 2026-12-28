@@ -54,13 +54,13 @@ jobs:
       - run: npm run build
       - run: npx playwright install chromium --with-deps
       - name: Lighthouse CI (mobile)
-        uses: treosh/lighthouse-ci-action@v12
+        uses: treosh/lighthouse-ci-action@v13
         with:
           configPath: ./lighthouserc.cjs
           uploadArtifacts: false
           temporaryPublicStorage: false
       - name: Lighthouse CI (desktop)
-        uses: treosh/lighthouse-ci-action@v12
+        uses: treosh/lighthouse-ci-action@v13
         with:
           configPath: ./lighthouserc-desktop.cjs
           uploadArtifacts: false
